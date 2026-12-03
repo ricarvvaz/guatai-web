@@ -7,6 +7,8 @@
 <meta name="robots" content="noindex, nofollow">
 <link rel="icon" href="../logo.png">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.115.0/dist/umd/supabase.js"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <style>
   :root {
     --verde: #2e7d32; --verde-claro: #e8f5e9; --verde-osc: #1b5e20;
@@ -72,6 +74,9 @@
   dialog .cuerpo { padding: 16px 20px; max-height: 70vh; overflow-y: auto; }
   dialog .pie { padding: 12px 20px; border-top: 1px solid var(--borde); display: flex; gap: 8px;
                 justify-content: flex-end; }
+  #mapa-comercio { height: 300px; border: 1px solid var(--borde); border-radius: 8px; margin: 6px 0 4px; z-index: 0; }
+  .mapa-barra { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 4px; }
+  .mapa-barra small { color: var(--suave); flex: 1; min-width: 200px; }
   .grafico { width: 100%; height: 200px; }
   .grafico text { font-size: 11px; fill: var(--suave); }
   .vacio { color: var(--suave); padding: 20px; text-align: center; }
@@ -214,13 +219,22 @@
       <label>Nombre *<input name="nombre" required></label>
       <label>Rubro<input name="rubro" placeholder="Farmacia, gimnasio, cafetería..."></label>
       <label>Ciudad<input name="ciudad" list="lista-ciudades"></label>
-      <label>Dirección<input name="direccion"></label>
+      <label>Barrio<input name="barrio" placeholder="San Blas, Centro..."></label>
+      <label style="grid-column:1/-1">Calle / dirección<input name="direccion" placeholder="Av. Monseñor Rodríguez 123 c/ Pa'i Pérez"></label>
       <label>Teléfono<input name="telefono"></label>
       <label>Persona de contacto<input name="contacto"></label>
       <label>Mensualidad (Gs.)<input name="mensualidad" type="number" min="0" step="1000"></label>
       <label>Activo<select name="activo"><option value="true">Sí</option><option value="false">No</option></select></label>
-      <label>Latitud<input name="latitud" type="number" step="any" placeholder="-25.5"></label>
-      <label>Longitud<input name="longitud" type="number" step="any" placeholder="-54.6"></label>
+      <div style="grid-column:1/-1;margin-bottom:12px">
+        <span style="font-size:13px;color:var(--suave)">Ubicación en el mapa</span>
+        <div id="mapa-comercio"></div>
+        <div class="mapa-barra">
+          <small id="mapa-ayuda">Tocá en el mapa donde está el local. Podés arrastrar el marcador para ajustar.</small>
+          <button class="btn sec" type="button" id="btn-buscar-dir">Buscar la dirección</button>
+          <button class="btn sec" type="button" id="btn-quitar-ubic">Quitar</button>
+        </div>
+        <input type="hidden" name="latitud"><input type="hidden" name="longitud">
+      </div>
       <label style="grid-column:1/-1">Emails con acceso al portal de comercios
         <textarea name="emails" rows="2" placeholder="dueno@comercio.com, caja@comercio.com"></textarea>
         <small style="display:block;margin-top:4px;color:var(--suave)">Uno o varios, separados por coma. Con ese email entran al portal, validan sus canjes y ven sus números.</small></label>
@@ -513,12 +527,12 @@ $('#btn-csv').addEventListener('click', () => {
 // ---------------- Comercios ----------------
 function dibujarComercios() {
   const q = $('#buscar-comercios').value.toLowerCase().trim();
-  const l = comercios.filter((c) => !q || [c.nombre, c.rubro, c.ciudad].join(' ').toLowerCase().includes(q));
+  const l = comercios.filter((c) => !q || [c.nombre, c.rubro, c.ciudad, c.barrio].join(' ').toLowerCase().includes(q));
   $('#tabla-comercios').innerHTML =
     `<tr><th>Nombre</th><th>Rubro</th><th>Ciudad</th><th>Teléfono</th><th>Contacto</th>
       <th class="num">Mensualidad Gs.</th><th class="num">Premios</th><th>Portal</th><th>Estado</th></tr>` +
     (l.length ? l.map((c) => `<tr class="clic" data-id="${c.id}"><td><b>${esc(c.nombre)}</b></td>
-      <td>${esc(c.rubro)}</td><td>${esc(c.ciudad)}</td><td>${esc(c.telefono)}</td><td>${esc(c.contacto)}</td>
+      <td>${esc(c.rubro)}</td><td>${esc(c.ciudad)}${c.barrio ? `<br><small style="color:var(--suave)">${esc(c.barrio)}</small>` : ''}${c.latitud == null ? '<br><small style="color:var(--rojo)">Sin ubicación</small>' : ''}</td><td>${esc(c.telefono)}</td><td>${esc(c.contacto)}</td>
       <td class="num">${n(c.mensualidad)}</td><td class="num">${premios.filter((p) => p.comercio_id === c.id).length}</td>
       <td>${accesos.filter((a) => a.comercio_id === c.id).map((a) => esc(a.email)).join('<br>') || '<span style="color:var(--suave)">—</span>'}</td>
       <td>${c.activo ? '<span class="chip si">Activo</span>' : '<span class="chip no">Inactivo</span>'}</td></tr>`).join('')
@@ -538,7 +552,73 @@ function editarComercio(c) {
   if (c) for (const el of f.elements) if (el.name && el.name in c) el.value = c[el.name] ?? '';
   f.elements.emails.value = c ? accesos.filter((a) => a.comercio_id === c.id).map((a) => a.email).join(', ') : '';
   $('#dlg-comercio').showModal();
+  prepararMapa(c?.latitud, c?.longitud);
 }
+
+// ---------------- Mapa para marcar la ubicación del comercio ----------------
+const CENTRO_INICIAL = [-25.5097, -54.6111]; // Ciudad del Este
+let mapa = null, marcador = null;
+function ponerUbicacion(lat, lng, centrar = false) {
+  const f = $('#form-comercio');
+  f.elements.latitud.value = lat.toFixed(6);
+  f.elements.longitud.value = lng.toFixed(6);
+  if (!marcador) {
+    const pin = L.divIcon({
+      className: '', iconSize: [30, 42], iconAnchor: [15, 41],
+      html: '<svg width="30" height="42" viewBox="0 0 30 42"><path d="M15 1C7.3 1 1 7.2 1 14.9 1 25.4 15 41 15 41s14-15.6 14-26.1C29 7.2 22.7 1 15 1z" fill="#2e7d32" stroke="#fff" stroke-width="2"/><circle cx="15" cy="15" r="5.5" fill="#B7F34A"/></svg>',
+    });
+    marcador = L.marker([lat, lng], { draggable: true, icon: pin }).addTo(mapa);
+    marcador.on('dragend', () => { const p = marcador.getLatLng(); ponerUbicacion(p.lat, p.lng); });
+  } else marcador.setLatLng([lat, lng]);
+  if (centrar) mapa.setView([lat, lng], 17);
+  $('#mapa-ayuda').textContent = `Ubicación marcada: ${lat.toFixed(5)}, ${lng.toFixed(5)}. Arrastrá el marcador para ajustar.`;
+}
+function quitarUbicacion() {
+  const f = $('#form-comercio');
+  f.elements.latitud.value = ''; f.elements.longitud.value = '';
+  if (marcador) { marcador.remove(); marcador = null; }
+  $('#mapa-ayuda').textContent = 'Tocá en el mapa donde está el local. Podés arrastrar el marcador para ajustar.';
+}
+function prepararMapa(lat, lng) {
+  if (typeof L === 'undefined') { $('#mapa-ayuda').textContent = 'No se pudo cargar el mapa (revisá la conexión).'; return; }
+  if (!mapa) {
+    mapa = L.map('mapa-comercio').setView(CENTRO_INICIAL, 13);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19, attribution: '&copy; OpenStreetMap',
+    }).addTo(mapa);
+    mapa.on('click', (e) => ponerUbicacion(e.latlng.lat, e.latlng.lng));
+  }
+  quitarUbicacion();
+  setTimeout(() => {
+    mapa.invalidateSize();
+    if (lat != null && lng != null) ponerUbicacion(Number(lat), Number(lng), true);
+    else mapa.setView(CENTRO_INICIAL, 13);
+  }, 50);
+}
+$('#btn-quitar-ubic').addEventListener('click', quitarUbicacion);
+$('#btn-buscar-dir').addEventListener('click', async () => {
+  const f = $('#form-comercio').elements;
+  const partes = [f.direccion.value, f.barrio.value, f.ciudad.value].map((x) => x.trim()).filter(Boolean);
+  if (!partes.length) return alert('Escribí al menos la ciudad, el barrio o la calle.');
+  $('#mapa-ayuda').textContent = 'Buscando...';
+  // Prueba de lo más exacto a lo más general: calle+barrio+ciudad, barrio+ciudad, ciudad.
+  const intentos = [partes, partes.slice(1), partes.slice(-1)].filter((a, i, t) => a.length && t.findIndex((b) => b.join() === a.join()) === i);
+  for (const p of intentos) {
+    try {
+      const url = 'https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=py,es&q=' + encodeURIComponent(p.join(', '));
+      const r = await (await fetch(url, { headers: { 'Accept-Language': 'es' } })).json();
+      if (r.length) {
+        const exacto = p.length === partes.length;
+        mapa.setView([Number(r[0].lat), Number(r[0].lon)], exacto ? 17 : 15);
+        $('#mapa-ayuda').textContent = exacto
+          ? 'Encontrado. Tocá el punto exacto del local para marcarlo.'
+          : `No encontré la calle exacta; te llevé a ${p.join(', ')}. Tocá el local en el mapa.`;
+        return;
+      }
+    } catch (e) { break; }
+  }
+  $('#mapa-ayuda').textContent = 'No encontré esa dirección. Mové el mapa y tocá donde está el local.';
+});
 $('#btn-nuevo-comercio').addEventListener('click', () => editarComercio(null));
 
 $('#form-comercio').addEventListener('submit', async (e) => {
@@ -546,7 +626,7 @@ $('#form-comercio').addEventListener('submit', async (e) => {
   e.preventDefault();
   const fd = Object.fromEntries(new FormData(e.target));
   const fila = {
-    nombre: fd.nombre.trim(), rubro: fd.rubro || null, ciudad: fd.ciudad || null,
+    nombre: fd.nombre.trim(), rubro: fd.rubro || null, ciudad: fd.ciudad || null, barrio: fd.barrio || null,
     direccion: fd.direccion || null, telefono: fd.telefono || null, contacto: fd.contacto || null,
     mensualidad: fd.mensualidad === '' ? null : Number(fd.mensualidad),
     latitud: fd.latitud === '' ? null : Number(fd.latitud),
