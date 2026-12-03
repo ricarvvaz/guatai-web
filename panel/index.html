@@ -77,6 +77,11 @@
   #mapa-comercio { height: 300px; border: 1px solid var(--borde); border-radius: 8px; margin: 6px 0 4px; z-index: 0; }
   .mapa-barra { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 4px; }
   .mapa-barra small { color: var(--suave); flex: 1; min-width: 200px; }
+  .chico-tabla { padding: 4px 10px; font-size: 12px; }
+  #dlg-usuario { width: min(900px, 95vw); }
+  #usr-movs table td:last-child { white-space: nowrap; }
+  .mov-neg { color: var(--rojo); }
+  .mov-anulado td { color: var(--suave); text-decoration: line-through; }
   .grafico { width: 100%; height: 200px; }
   .grafico text { font-size: 11px; fill: var(--suave); }
   .vacio { color: var(--suave); padding: 20px; text-align: center; }
@@ -509,8 +514,59 @@ async function verUsuario(id) {
     ${data.length ? `<table><tr><th>Fecha</th><th class="num">Pasos</th><th>Plataforma</th><th>Actualizado</th></tr>
       ${data.map((r) => `<tr><td>${fecha(r.fecha + 'T12:00')}</td><td class="num">${n(r.pasos)}</td>
         <td>${esc(r.plataforma)}</td><td>${fechaHora(r.actualizado)}</td></tr>`).join('')}</table>`
-      : '<p class="vacio">Todavía no sincronizó pasos.</p>'}`;
+      : '<p class="vacio">Todavía no sincronizó pasos.</p>'}
+    <div id="usr-movs"></div>`;
   $('#dlg-usuario').showModal();
+  await cargarMovimientos(id);
+}
+
+const TIPOS_MOV = { bienvenida: 'Bono de bienvenida', pasos: 'Pasos', canje: 'Canje', devolucion: 'Devolución',
+                    ajuste: 'Ajuste', running: 'Running' };
+async function cargarMovimientos(id) {
+  const { data, error } = await db.from('movimientos').select('*').eq('user_id', id)
+    .order('creado', { ascending: false }).limit(200);
+  if (error) { $('#usr-movs').innerHTML = `<p class="msg error">${esc(error.message)}</p>`; return; }
+  const saldo = data.reduce((s, m) => s + m.cantidad, 0);
+  const anulados = new Set(data.filter((m) => m.anula_id).map((m) => m.anula_id));
+  $('#usr-movs').innerHTML = `
+    <h2 style="margin-top:16px">Guata'i · saldo ${n(saldo)}</h2>
+    <form id="form-ajuste" class="barra-herr" style="margin-bottom:10px">
+      <input name="cantidad" type="number" step="1" required placeholder="+10 o -10" style="width:110px">
+      <input name="motivo" required placeholder="Motivo del ajuste" style="flex:1;min-width:160px">
+      <button class="btn" type="submit">Ajustar saldo</button>
+    </form>
+    ${data.length ? `<div class="tabla-cont"><table><tr><th>Fecha</th><th>Tipo</th><th>Detalle</th><th class="num">Guata'i</th><th></th></tr>
+      ${data.map((m) => {
+        const anulado = anulados.has(m.id);
+        const puede = !anulado && !m.anula_id && m.tipo !== 'canje' && m.cantidad !== 0;
+        return `<tr class="${anulado ? 'mov-anulado' : ''}"><td>${fechaHora(m.creado)}</td><td>${esc(TIPOS_MOV[m.tipo] || m.tipo)}</td>
+          <td>${esc(m.referencia || '')}${m.hecho_por ? `<br><small style="color:var(--suave)">por ${esc(m.hecho_por)}</small>` : ''}</td>
+          <td class="num ${m.cantidad < 0 ? 'mov-neg' : ''}">${m.cantidad > 0 ? '+' : ''}${n(m.cantidad)}</td>
+          <td>${puede ? `<button class="btn sec chico-tabla" data-anular-mov="${m.id}">Anular</button>` : ''}</td></tr>`;
+      }).join('')}</table></div>
+      <small style="color:var(--suave)">Los canjes se anulan desde la pestaña Canjes. Nada se borra: cada anulación queda como un movimiento nuevo.</small>`
+      : '<p class="vacio">Sin movimientos.</p>'}`;
+
+  $('#form-ajuste').onsubmit = async (e) => {
+    e.preventDefault();
+    const fd = Object.fromEntries(new FormData(e.target));
+    const cant = parseInt(fd.cantidad, 10);
+    if (!cant) return alert('La cantidad no puede ser 0.');
+    if (!confirm(`${cant > 0 ? 'Sumar' : 'Restar'} ${n(Math.abs(cant))} Guata'i a esta persona?\nMotivo: ${fd.motivo}`)) return;
+    const { error } = await db.rpc('ajustar_saldo', { p_user: id, p_cantidad: cant, p_motivo: fd.motivo.trim() });
+    if (error) return alert('No se pudo ajustar: ' + error.message);
+    await cargarMovimientos(id);
+  };
+  document.querySelectorAll('[data-anular-mov]').forEach((b) => b.onclick = async () => {
+    const m = data.find((x) => x.id === Number(b.dataset.anularMov));
+    const motivo = prompt(`Anular "${m.referencia || m.tipo}" (${m.cantidad > 0 ? '+' : ''}${n(m.cantidad)} Guata'i).\n` +
+      `Se crea un movimiento de ${m.cantidad > 0 ? '-' : '+'}${n(Math.abs(m.cantidad))}.\n\nEscribí el motivo:`);
+    if (motivo === null) return;
+    if (!motivo.trim()) return alert('Hay que escribir un motivo.');
+    const { error } = await db.rpc('anular_movimiento', { p_id: m.id, p_motivo: motivo.trim() });
+    if (error) return alert('No se pudo anular: ' + error.message);
+    await cargarMovimientos(id);
+  });
 }
 
 $('#btn-csv').addEventListener('click', () => {
@@ -799,14 +855,32 @@ function dibujarCanjes() {
   const chip = { pendiente: 'si', usado: 'no', vencido: 'no', cancelado: 'no' };
   $('#tabla-canjes').innerHTML =
     `<tr><th>Código</th><th>Premio</th><th>Comercio</th><th>Usuario</th><th class="num">Guata'i</th>
-      <th>Fecha</th><th>Vence</th><th>Estado</th></tr>` +
+      <th>Fecha</th><th>Vence</th><th>Estado</th><th></th></tr>` +
     (l.length ? l.map((c) => `<tr><td><b style="letter-spacing:1px">${esc(c.codigo)}</b></td>
       <td>${esc(c.premios?.titulo)}</td><td>${esc(c.comercios?.nombre)}</td>
       <td>${esc(porUsuario[c.user_id] || '')}</td><td class="num">${n(c.costo)}</td>
       <td>${fechaHora(c.creado)}</td><td>${fecha(c.vence)}</td>
       <td><span class="chip ${chip[estadoCanje(c)]}">${esc(estadoCanje(c))}</span>
-        ${c.usado_en ? `<br><small>${fechaHora(c.usado_en)}${c.validado_por ? ' · ' + esc(c.validado_por) : ''}</small>` : ''}</td></tr>`).join('')
-      : '<tr><td colspan="8" class="vacio">Todavía no hay canjes.</td></tr>');
+        ${c.usado_en ? `<br><small>${fechaHora(c.usado_en)}${c.validado_por ? ' · ' + esc(c.validado_por) : ''}</small>` : ''}
+        ${c.anulado_en ? `<br><small>Anulado ${fechaHora(c.anulado_en)}${c.anulado_por ? ' · ' + esc(c.anulado_por) : ''}<br>${esc(c.anulado_motivo || '')}</small>` : ''}</td>
+      <td>${c.estado !== 'cancelado' ? `<button class="btn sec chico-tabla" data-anular="${esc(c.codigo)}">Anular</button>` : ''}</td></tr>`).join('')
+      : '<tr><td colspan="9" class="vacio">Todavía no hay canjes.</td></tr>');
+  document.querySelectorAll('[data-anular]').forEach((b) => b.onclick = () => anularCanje(b.dataset.anular));
+}
+
+async function anularCanje(codigo) {
+  const c = canjes.find((x) => x.codigo === codigo);
+  const entregado = c?.estado === 'usado';
+  const motivo = prompt(
+    `Anular el canje ${codigo}${c ? ` (${c.premios?.titulo}, ${n(c.costo)} Guata'i)` : ''}.\n\n` +
+    `Se le devuelven los Guata'i a la persona${entregado ? '. Ojo: este premio ya figura como ENTREGADO.' : ' y la unidad vuelve al stock.'}\n\n` +
+    'Escribí el motivo:');
+  if (motivo === null) return;
+  if (!motivo.trim()) return alert('Hay que escribir un motivo.');
+  const { error } = await db.rpc('anular_canje', { p_codigo: codigo, p_motivo: motivo.trim() });
+  if (error) return alert('No se pudo anular: ' + error.message);
+  mensaje('#msg-validar', `Canje ${codigo} anulado; se devolvieron los Guata'i.`, 'ok');
+  await Promise.all([cargarCanjes(), cargarReporte()]);
 }
 $('#filtro-canjes').addEventListener('change', dibujarCanjes);
 
