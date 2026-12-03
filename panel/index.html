@@ -198,7 +198,7 @@
           <label>Bono de bienvenida (Guata'i)<input name="bono_bienvenida" type="number" min="0" required>
             <small style="display:block;margin-top:4px;color:var(--suave)">Lo recibe cada persona una sola vez, al crear su perfil. 0 = sin bono.</small></label>
           <label>Pasos para ganar 1 Guata'i<input name="pasos_por_guatai" type="number" min="1" required>
-            <small style="display:block;margin-top:4px;color:var(--suave)">Ej.: 25 → 8.000 pasos dan 320 Guata'i.</small></label>
+            <small style="display:block;margin-top:4px;color:var(--suave)" id="ej-pasos"></small></label>
           <label>Tope de pasos por día<input name="tope_pasos_dia" type="number" min="1000" step="1000" required>
             <small style="display:block;margin-top:4px;color:var(--suave)">Los pasos por encima de este número no suman Guata'i.</small></label>
           <label>Días de validez de un canje<input name="dias_vencimiento_canje" type="number" min="1" required>
@@ -733,6 +733,15 @@ $('#btn-borrar-premio').addEventListener('click', async () => {
   await cargarPremios(); dibujarComercios(); await cargarResumen();
 });
 
+// Ejemplo en vivo de la regla de pasos.
+function ejemploPasos() {
+  const f = $('#form-ajustes').elements;
+  const n = Number(f.pasos_por_guatai.value), tope = Number(f.tope_pasos_dia.value) || Infinity;
+  const ej = (p) => `${nf.format(p)} pasos dan ${nf.format(Math.floor(Math.min(p, tope) / n))} Guata'i`;
+  $('#ej-pasos').textContent = n > 0 ? `Ej.: ${ej(8000)}; ${ej(20000)}.` : '';
+}
+$('#form-ajustes').addEventListener('input', ejemploPasos);
+
 // ---------------- Canjes por comercio ----------------
 let reporte = [];
 function rangoMes() {
@@ -819,6 +828,7 @@ async function cargarAjustes() {
   if (error) throw error;
   if (!data) return;
   for (const el of $('#form-ajustes').elements) if (el.name && el.name in data) el.value = data[el.name];
+  ejemploPasos();
 }
 
 $('#form-ajustes').addEventListener('submit', async (e) => {
