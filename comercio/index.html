@@ -1,0 +1,387 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0D100F">
+<link rel="icon" href="../logo.png">
+<title>Guata'i Comercios</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&family=Unbounded:wght@500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.115.0/dist/umd/supabase.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+<style>
+  :root {
+    --bg: #0D100F; --surface: #151A17; --surface2: #1B221E; --green: #18251C; --border: #29332E;
+    --lime: #B7F34A; --white: #F3F6EE; --muted: #9AA79E; --soft: #A9DB9A; --red: #FF6B6B; --amber: #F5C451;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { background: var(--bg) radial-gradient(120% 60% at 50% -10%, #1C2A16 0%, var(--bg) 60%) no-repeat;
+         color: var(--white); font-family: Manrope, system-ui, sans-serif; font-size: 15px; min-height: 100vh; }
+  .envoltura { max-width: 560px; margin: 0 auto; padding: 20px 16px 48px; }
+  h1, h2, .titulo { font-family: Unbounded, Manrope, sans-serif; font-weight: 600; letter-spacing: -.01em; margin: 0; }
+  .rotulo { font-size: 11px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+  .rotulo.lima { color: var(--lime); }
+  .oculto { display: none !important; }
+  .cab { display: flex; align-items: center; gap: 12px; margin-bottom: 26px; }
+  .logo { width: 40px; height: 40px; border-radius: 12px; background: #1E2620; border: 1px solid var(--border);
+          display: grid; place-items: center; padding: 6px; flex: none; }
+  .logo img { width: 100%; height: 100%; object-fit: contain; }
+  .cab .nombre { font-family: Unbounded; font-size: 17px; }
+  .cab .der { margin-left: auto; }
+  .tarjeta { background: var(--surface); border: 1px solid var(--border); border-radius: 26px; padding: 22px; margin-bottom: 16px; }
+  .tarjeta.verde { background: var(--green); }
+  label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 14px; font-weight: 600; }
+  input { width: 100%; margin-top: 6px; font: inherit; color: var(--white); background: var(--surface2);
+          border: 1px solid var(--border); border-radius: 14px; padding: 13px 14px; outline: none; }
+  input:focus { border-color: var(--lime); }
+  .codigo-input { font-family: Unbounded; font-size: 22px; letter-spacing: .18em; text-transform: uppercase; text-align: center; }
+  button { font: inherit; cursor: pointer; border: none; }
+  .btn { background: var(--lime); color: var(--bg); font-weight: 800; border-radius: 999px; padding: 14px 20px; width: 100%; }
+  .btn:disabled { opacity: .5; cursor: default; }
+  .btn.sec { background: transparent; color: var(--white); border: 1px solid var(--border); }
+  .btn.chico { width: auto; padding: 8px 14px; font-size: 13px; }
+  .fila { display: flex; gap: 10px; }
+  .fila > * { flex: 1; }
+  .enlace { background: none; color: var(--soft); font-weight: 700; padding: 6px 0; font-size: 14px; }
+  .msg { padding: 12px 14px; border-radius: 14px; margin: 12px 0 0; font-size: 14px; line-height: 1.4; }
+  .msg.error { background: rgba(255,107,107,.12); color: #FFB3B3; border: 1px solid rgba(255,107,107,.3); }
+  .msg.ok { background: rgba(183,243,74,.10); color: var(--lime); border: 1px solid rgba(183,243,74,.3); }
+  .kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; }
+  .kpi { background: var(--surface); border: 1px solid var(--border); border-radius: 22px; padding: 16px; }
+  .kpi.lima { background: var(--lime); color: var(--bg); border-color: var(--lime); }
+  .kpi .valor { font-family: Unbounded; font-size: 26px; font-weight: 600; margin-top: 10px; }
+  .kpi .unidad { font-size: 12px; opacity: .75; }
+  .kpi.lima .rotulo { color: rgba(13,16,15,.7); }
+  .resultado { margin-top: 16px; padding: 18px; border-radius: 20px; background: var(--surface2); border: 1px solid var(--border); }
+  .resultado .premio { font-family: Unbounded; font-size: 19px; margin: 6px 0 4px; }
+  .dato { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 14px; }
+  .dato:last-of-type { border-bottom: none; }
+  .dato span:first-child { color: var(--muted); }
+  .chip { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 800;
+          letter-spacing: .08em; text-transform: uppercase; }
+  .chip.pendiente { background: rgba(183,243,74,.15); color: var(--lime); }
+  .chip.usado { background: rgba(169,219,154,.12); color: var(--soft); }
+  .chip.vencido, .chip.cancelado { background: rgba(255,107,107,.12); color: #FFB3B3; }
+  .lista-item { display: flex; gap: 12px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--border); }
+  .lista-item:last-child { border-bottom: none; }
+  .lista-item .txt { flex: 1; min-width: 0; }
+  .lista-item .t1 { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .lista-item .t2 { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .lista-item .pts { font-family: Unbounded; font-size: 15px; color: var(--lime); text-align: right; }
+  .meses { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 14px; }
+  .meses button { background: var(--surface2); color: var(--muted); border: 1px solid var(--border); border-radius: 999px;
+                  padding: 8px 14px; font-weight: 700; font-size: 13px; white-space: nowrap; }
+  .meses button.activo { background: var(--lime); color: var(--bg); border-color: var(--lime); }
+  .vacio { color: var(--muted); text-align: center; padding: 18px 0; font-size: 14px; }
+  #camara { position: fixed; inset: 0; background: #000; z-index: 10; display: flex; flex-direction: column; }
+  #camara video { flex: 1; width: 100%; object-fit: cover; }
+  #camara .marco { position: absolute; left: 50%; top: 45%; width: 240px; height: 240px; transform: translate(-50%, -50%);
+                   border: 3px solid var(--lime); border-radius: 24px; box-shadow: 0 0 0 9999px rgba(0,0,0,.45); }
+  #camara .pie { position: absolute; bottom: 0; left: 0; right: 0; padding: 20px 16px calc(20px + env(safe-area-inset-bottom));
+                 text-align: center; }
+  #camara .pie p { margin: 0 0 12px; color: var(--white); }
+</style>
+</head>
+<body>
+<div class="envoltura">
+
+  <!-- ============ Ingreso ============ -->
+  <section id="v-ingreso">
+    <div class="cab"><div class="logo"><img src="../logo.png" alt=""></div><div class="nombre">guata’i</div></div>
+    <div class="rotulo lima">Portal de comercios</div>
+    <h1 style="font-size:28px;margin:8px 0 6px" id="ing-titulo">Ingresá a tu comercio</h1>
+    <p style="color:var(--muted);margin:0 0 22px" id="ing-sub">Validá los canjes de tus clientes y mirá cuántos Guata’i se usaron en tu local.</p>
+    <div class="tarjeta">
+      <form id="f-ingreso">
+        <label>Email<input type="email" id="i-email" required autocomplete="username"></label>
+        <label id="lbl-clave">Contraseña<input type="password" id="i-clave" required autocomplete="current-password" minlength="6"></label>
+        <button class="btn" type="submit" id="b-ingresar">Ingresar</button>
+      </form>
+      <div id="m-ingreso"></div>
+      <div style="display:flex;justify-content:space-between;margin-top:12px;flex-wrap:wrap">
+        <button class="enlace" id="b-modo">Primera vez: crear contraseña</button>
+        <button class="enlace" id="b-olvide">Olvidé mi contraseña</button>
+      </div>
+    </div>
+    <p style="color:var(--muted);font-size:13px;text-align:center">Usá el email que diste a Guata’i al adherirte.</p>
+  </section>
+
+  <!-- ============ Nueva contraseña (link del correo) ============ -->
+  <section id="v-nueva" class="oculto">
+    <div class="cab"><div class="logo"><img src="../logo.png" alt=""></div><div class="nombre">guata’i</div></div>
+    <h1 style="font-size:26px;margin:0 0 18px">Elegí tu nueva contraseña</h1>
+    <div class="tarjeta">
+      <form id="f-nueva">
+        <label>Nueva contraseña<input type="password" id="n-clave" required minlength="6" autocomplete="new-password"></label>
+        <button class="btn" type="submit">Guardar</button>
+      </form>
+      <div id="m-nueva"></div>
+    </div>
+  </section>
+
+  <!-- ============ Portal ============ -->
+  <section id="v-portal" class="oculto">
+    <div class="cab">
+      <div class="logo"><img src="../logo.png" alt=""></div>
+      <div><div class="rotulo">Comercio</div><div class="nombre" id="p-nombre"></div></div>
+      <button class="btn sec chico der" id="b-salir">Salir</button>
+    </div>
+
+    <div class="tarjeta verde">
+      <div class="rotulo lima">Validar canje</div>
+      <h2 style="font-size:20px;margin:8px 0 6px">¿Qué código te muestra el cliente?</h2>
+      <p style="color:var(--muted);margin:0 0 16px;font-size:14px">Escaneá el QR de su celular o escribí las 8 letras y números.</p>
+      <form id="f-codigo">
+        <input id="c-codigo" class="codigo-input" maxlength="8" placeholder="3FA9C21B" autocomplete="off" autocapitalize="characters" required>
+        <div class="fila" style="margin-top:12px">
+          <button class="btn sec" type="button" id="b-escanear">Escanear QR</button>
+          <button class="btn" type="submit">Buscar</button>
+        </div>
+      </form>
+      <div id="m-codigo"></div>
+      <div id="resultado"></div>
+    </div>
+
+    <div class="meses" id="meses"></div>
+    <div class="kpis" id="kpis"></div>
+
+    <div class="tarjeta">
+      <div style="display:flex;align-items:center;margin-bottom:6px">
+        <h2 style="font-size:17px;flex:1">Canjes del mes</h2>
+        <span class="rotulo" id="cant-lista"></span>
+      </div>
+      <div id="lista"></div>
+    </div>
+  </section>
+</div>
+
+<!-- Cámara para leer el QR -->
+<div id="camara" class="oculto">
+  <video id="video" playsinline muted></video>
+  <div class="marco"></div>
+  <div class="pie"><p>Apuntá al QR del cliente</p><button class="btn sec" id="b-cerrar-cam" style="background:rgba(0,0,0,.6)">Cancelar</button></div>
+  <canvas id="lienzo" class="oculto"></canvas>
+</div>
+
+<script>
+// Los mismos datos que el panel y la app (clave pública, NUNCA la "secret").
+const SUPABASE_URL = 'https://apkirppgroytahjdtokx.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_-44faHH2TEJ5TiAeRNzobA_4lCpfzgp';
+
+const db = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+const $ = (s) => document.querySelector(s);
+const nf = new Intl.NumberFormat('es-PY');
+const n = (v) => nf.format(v ?? 0);
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fecha = (v) => (v ? new Date(v).toLocaleDateString('es-PY', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '');
+const fechaHora = (v) => (v ? new Date(v).toLocaleString('es-PY', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '');
+const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+const ESTADOS = { pendiente: 'Para entregar', usado: 'Entregado', vencido: 'Vencido', cancelado: 'Cancelado' };
+
+function mensaje(destino, texto, tipo = 'error') {
+  $(destino).innerHTML = texto ? `<div class="msg ${tipo}">${esc(texto)}</div>` : '';
+}
+function ver(id) {
+  for (const v of ['#v-ingreso', '#v-nueva', '#v-portal']) $(v).classList.toggle('oculto', v !== id);
+}
+function traducir(m) {
+  if (/invalid login/i.test(m)) return 'Email o contraseña incorrectos.';
+  if (/email not confirmed/i.test(m)) return 'Falta confirmar el email: revisá tu correo (también en spam).';
+  if (/already registered/i.test(m)) return 'Ese email ya tiene contraseña. Usá "Ingresar" u "Olvidé mi contraseña".';
+  if (/at least 6/i.test(m)) return 'La contraseña debe tener al menos 6 caracteres.';
+  return m;
+}
+
+// ---------------- Ingreso ----------------
+let modoCrear = false;
+$('#b-modo').addEventListener('click', () => {
+  modoCrear = !modoCrear;
+  $('#ing-titulo').textContent = modoCrear ? 'Creá tu contraseña' : 'Ingresá a tu comercio';
+  $('#b-ingresar').textContent = modoCrear ? 'Crear contraseña' : 'Ingresar';
+  $('#b-modo').textContent = modoCrear ? 'Ya tengo contraseña' : 'Primera vez: crear contraseña';
+  $('#i-clave').autocomplete = modoCrear ? 'new-password' : 'current-password';
+  mensaje('#m-ingreso', '');
+});
+
+$('#f-ingreso').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  mensaje('#m-ingreso', '');
+  const email = $('#i-email').value.trim(), password = $('#i-clave').value;
+  $('#b-ingresar').disabled = true;
+  try {
+    if (modoCrear) {
+      const { data, error } = await db.auth.signUp({ email, password, options: { emailRedirectTo: location.href.split('#')[0] } });
+      if (error) return mensaje('#m-ingreso', traducir(error.message));
+      if (!data.session) return mensaje('#m-ingreso', 'Listo. Te mandamos un correo para confirmar tu email; después ingresá con tu contraseña.', 'ok');
+    } else {
+      const { error } = await db.auth.signInWithPassword({ email, password });
+      if (error) return mensaje('#m-ingreso', traducir(error.message));
+    }
+    await entrar();
+  } finally {
+    $('#b-ingresar').disabled = false;
+  }
+});
+
+$('#b-olvide').addEventListener('click', async () => {
+  const email = $('#i-email').value.trim();
+  if (!email) return mensaje('#m-ingreso', 'Escribí tu email arriba y tocá de nuevo "Olvidé mi contraseña".');
+  const { error } = await db.auth.resetPasswordForEmail(email, { redirectTo: location.href.split('#')[0] });
+  if (error) return mensaje('#m-ingreso', traducir(error.message));
+  mensaje('#m-ingreso', 'Te mandamos un correo con un enlace para elegir una contraseña nueva.', 'ok');
+});
+
+db.auth.onAuthStateChange((evento) => { if (evento === 'PASSWORD_RECOVERY') ver('#v-nueva'); });
+$('#f-nueva').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const { error } = await db.auth.updateUser({ password: $('#n-clave').value });
+  if (error) return mensaje('#m-nueva', traducir(error.message));
+  history.replaceState(null, '', location.pathname);
+  await entrar();
+});
+
+$('#b-salir').addEventListener('click', async () => { await db.auth.signOut(); location.reload(); });
+
+// ---------------- Portal ----------------
+let comercio = null;
+let mes = new Date(); mes.setDate(1);
+
+async function entrar() {
+  const { data: { session } } = await db.auth.getSession();
+  if (!session) return ver('#v-ingreso');
+  const { data, error } = await db.rpc('mi_comercio');
+  if (error || !data) {
+    const email = session.user.email;
+    await db.auth.signOut();
+    ver('#v-ingreso');
+    return mensaje('#m-ingreso', error ? 'No se pudo cargar tu comercio: ' + error.message
+      : `El email ${email} no está habilitado en ningún comercio. Pedile a Guata’i que lo agregue.`);
+  }
+  comercio = data;
+  $('#p-nombre').textContent = comercio.nombre;
+  ver('#v-portal');
+  dibujarMeses();
+  await cargarMes();
+}
+
+function dibujarMeses() {
+  const hoy = new Date();
+  const lista = [];
+  for (let i = 0; i < 6; i++) lista.push(new Date(hoy.getFullYear(), hoy.getMonth() - i, 1));
+  $('#meses').innerHTML = lista.map((d) =>
+    `<button data-m="${iso(d)}" class="${d.getTime() === mes.getTime() ? 'activo' : ''}">${MESES[d.getMonth()]}${d.getFullYear() !== hoy.getFullYear() ? ' ' + d.getFullYear() : ''}</button>`).join('');
+  document.querySelectorAll('#meses button').forEach((b) => b.onclick = () => {
+    const [a, m] = b.dataset.m.split('-').map(Number);
+    mes = new Date(a, m - 1, 1);
+    dibujarMeses(); cargarMes();
+  });
+}
+
+async function cargarMes() {
+  const desde = iso(mes), hasta = iso(new Date(mes.getFullYear(), mes.getMonth() + 1, 0));
+  const [r, l] = await Promise.all([
+    db.rpc('reporte_comercios', { p_desde: desde, p_hasta: hasta }),
+    db.rpc('canjes_de_mi_comercio', { p_desde: desde, p_hasta: hasta }),
+  ]);
+  if (r.error || l.error) return mensaje('#m-codigo', 'No se pudieron cargar los datos: ' + (r.error || l.error).message);
+  const k = r.data[0] || {};
+  $('#kpis').innerHTML = `
+    <div class="kpi lima"><div class="rotulo">Guata’i canjeados</div><div class="valor">${n(k.guatai_entregados)}</div><div class="unidad">en premios entregados</div></div>
+    <div class="kpi"><div class="rotulo">Entregados</div><div class="valor">${n(k.entregados)}</div><div class="unidad">premios</div></div>
+    <div class="kpi"><div class="rotulo">Para entregar</div><div class="valor">${n(k.pendientes)}</div><div class="unidad">${n(k.guatai_canjeados - k.guatai_entregados)} Guata’i reservados</div></div>
+    <div class="kpi"><div class="rotulo">Vencidos</div><div class="valor">${n(k.vencidos)}</div><div class="unidad">sin retirar</div></div>`;
+  $('#cant-lista').textContent = l.data.length ? `${l.data.length} en total` : '';
+  $('#lista').innerHTML = l.data.length ? l.data.map((c) => `
+    <div class="lista-item">
+      <div class="txt">
+        <div class="t1">${esc(c.premio)}</div>
+        <div class="t2">${esc(c.cliente || 'Cliente')} · ${c.estado === 'usado' ? 'entregado ' + fechaHora(c.usado_en) : 'canjeado ' + fechaHora(c.creado)} · ${esc(c.codigo)}</div>
+      </div>
+      <div><div class="pts">${n(c.costo)}</div><span class="chip ${c.estado}">${ESTADOS[c.estado] || c.estado}</span></div>
+    </div>`).join('') : '<div class="vacio">No hubo canjes en este mes.</div>';
+}
+
+// ---------------- Validar ----------------
+$('#c-codigo').addEventListener('input', (e) => { e.target.value = e.target.value.toUpperCase().replace(/[^0-9A-Z]/g, ''); });
+$('#f-codigo').addEventListener('submit', (e) => { e.preventDefault(); consultar($('#c-codigo').value); });
+
+async function consultar(codigo) {
+  mensaje('#m-codigo', ''); $('#resultado').innerHTML = '';
+  codigo = String(codigo || '').trim().toUpperCase();
+  if (codigo.length < 6) return mensaje('#m-codigo', 'El código tiene 8 letras y números.');
+  const { data: c, error } = await db.rpc('consultar_canje', { p_codigo: codigo });
+  if (error) return mensaje('#m-codigo', error.message);
+  const puede = c.estado === 'pendiente';
+  $('#resultado').innerHTML = `
+    <div class="resultado">
+      <span class="chip ${c.estado}">${ESTADOS[c.estado] || c.estado}</span>
+      <div class="premio">${esc(c.premio)}</div>
+      ${c.descripcion ? `<div style="color:var(--muted);font-size:14px;margin-bottom:8px">${esc(c.descripcion)}</div>` : ''}
+      <div class="dato"><span>Cliente</span><b>${esc(c.cliente || '—')}</b></div>
+      <div class="dato"><span>Código</span><b style="letter-spacing:.12em">${esc(c.codigo)}</b></div>
+      <div class="dato"><span>Guata’i</span><b>${n(c.costo)}</b></div>
+      <div class="dato"><span>${c.estado === 'usado' ? 'Entregado' : 'Vence'}</span><b>${c.estado === 'usado' ? fechaHora(c.usado_en) : fecha(c.vence)}</b></div>
+      ${puede ? '<button class="btn" id="b-entregar" style="margin-top:14px">Confirmar entrega</button>'
+        : `<div class="msg error">${c.estado === 'usado' ? 'Este premio ya fue entregado. No lo entregues de nuevo.' : 'Este canje no se puede entregar.'}</div>`}
+    </div>`;
+  if (puede) $('#b-entregar').onclick = () => entregar(c.codigo);
+}
+
+async function entregar(codigo) {
+  $('#b-entregar').disabled = true;
+  const { error } = await db.rpc('validar_canje', { p_codigo: codigo });
+  if (error) { $('#b-entregar').disabled = false; return mensaje('#m-codigo', error.message); }
+  $('#resultado').innerHTML = '';
+  $('#c-codigo').value = '';
+  mensaje('#m-codigo', `✔ Canje ${codigo} confirmado. Ya podés entregar el premio.`, 'ok');
+  await cargarMes();
+}
+
+// ---------------- Escanear QR ----------------
+let flujo = null, buscando = false;
+$('#b-escanear').addEventListener('click', async () => {
+  mensaje('#m-codigo', '');
+  if (!navigator.mediaDevices?.getUserMedia) return mensaje('#m-codigo', 'Este navegador no permite usar la cámara. Escribí el código a mano.');
+  try {
+    flujo = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+  } catch (e) {
+    return mensaje('#m-codigo', 'No se pudo abrir la cámara. Revisá el permiso del navegador o escribí el código a mano.');
+  }
+  const v = $('#video');
+  v.srcObject = flujo; await v.play();
+  $('#camara').classList.remove('oculto');
+  buscando = true; leerCuadro();
+});
+function cerrarCamara() {
+  buscando = false;
+  flujo?.getTracks().forEach((t) => t.stop()); flujo = null;
+  $('#camara').classList.add('oculto');
+}
+$('#b-cerrar-cam').addEventListener('click', cerrarCamara);
+function leerCuadro() {
+  if (!buscando) return;
+  const v = $('#video'), c = $('#lienzo');
+  if (v.readyState === v.HAVE_ENOUGH_DATA) {
+    c.width = v.videoWidth; c.height = v.videoHeight;
+    const ctx = c.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(v, 0, 0);
+    const qr = jsQR(ctx.getImageData(0, 0, c.width, c.height).data, c.width, c.height, { inversionAttempts: 'dontInvert' });
+    const codigo = qr?.data?.trim().toUpperCase().replace(/[^0-9A-Z]/g, '');
+    if (codigo && codigo.length >= 6) {
+      cerrarCamara();
+      $('#c-codigo').value = codigo;
+      return consultar(codigo);
+    }
+  }
+  requestAnimationFrame(leerCuadro);
+}
+
+// Al abrir: si viene del correo de "olvidé mi contraseña", pide la nueva;
+// si no, y ya había sesión, entra directo.
+if (/type=recovery/.test(location.hash)) ver('#v-nueva'); else entrar();
+</script>
+</body>
+</html>

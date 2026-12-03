@@ -1,0 +1,762 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guata'i · Panel central</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" href="../logo.png">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.115.0/dist/umd/supabase.js"></script>
+<style>
+  :root {
+    --verde: #2e7d32; --verde-claro: #e8f5e9; --verde-osc: #1b5e20;
+    --fondo: #f6f7f6; --tarjeta: #fff; --texto: #1d2420; --suave: #5f6b63;
+    --borde: #dfe5e0; --rojo: #c62828; --amarillo: #f9a825;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+         background: var(--fondo); color: var(--texto); font-size: 15px; }
+  header { background: var(--verde); color: #fff; padding: 12px 20px; display: flex;
+           align-items: center; gap: 16px; flex-wrap: wrap; }
+  header h1 { font-size: 20px; margin: 0; }
+  header .lema { opacity: .85; font-size: 13px; }
+  header .usuario { margin-left: auto; font-size: 13px; display: flex; gap: 10px; align-items: center; }
+  nav { display: flex; gap: 4px; padding: 0 16px; background: #fff; border-bottom: 1px solid var(--borde);
+        overflow-x: auto; }
+  nav button { background: none; border: none; padding: 14px 16px; font-size: 15px; cursor: pointer;
+               color: var(--suave); border-bottom: 3px solid transparent; white-space: nowrap; }
+  nav button.activo { color: var(--verde); border-bottom-color: var(--verde); font-weight: 600; }
+  main { padding: 20px; max-width: 1200px; margin: 0 auto; }
+  .oculto { display: none !important; }
+  .tarjeta { background: var(--tarjeta); border: 1px solid var(--borde); border-radius: 10px;
+             padding: 16px; margin-bottom: 16px; }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px;
+          margin-bottom: 16px; }
+  .kpi { background: #fff; border: 1px solid var(--borde); border-radius: 10px; padding: 14px 16px; }
+  .kpi .valor { font-size: 28px; font-weight: 700; color: var(--verde-osc); }
+  .kpi .etiqueta { color: var(--suave); font-size: 13px; }
+  h2 { font-size: 17px; margin: 0 0 12px; }
+  .barra-herr { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+  .barra-herr input[type=search] { flex: 1; min-width: 200px; }
+  input, select, textarea { font: inherit; padding: 8px 10px; border: 1px solid var(--borde);
+                            border-radius: 6px; background: #fff; width: 100%; }
+  label { display: block; font-size: 13px; color: var(--suave); margin-bottom: 10px; }
+  label input, label select, label textarea { margin-top: 4px; color: var(--texto); }
+  button.btn { background: var(--verde); color: #fff; border: none; border-radius: 6px;
+               padding: 9px 16px; font: inherit; cursor: pointer; white-space: nowrap; }
+  button.btn:hover { background: var(--verde-osc); }
+  button.btn.sec { background: #fff; color: var(--verde); border: 1px solid var(--verde); }
+  button.btn.peligro { background: #fff; color: var(--rojo); border: 1px solid var(--rojo); }
+  button.btn:disabled { opacity: .5; cursor: default; }
+  .tabla-cont { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--borde); white-space: nowrap; }
+  th { color: var(--suave); font-weight: 600; font-size: 12px; text-transform: uppercase;
+       cursor: pointer; user-select: none; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  tr.clic:hover td { background: var(--verde-claro); cursor: pointer; }
+  .chip { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 12px; }
+  .chip.si { background: var(--verde-claro); color: var(--verde-osc); }
+  .chip.no { background: #eee; color: #777; }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0 16px; }
+  #login { max-width: 380px; margin: 10vh auto; }
+  #login h1 { color: var(--verde); margin: 0; }
+  .msg { padding: 10px 12px; border-radius: 6px; margin: 10px 0; font-size: 14px; }
+  .msg.error { background: #ffebee; color: var(--rojo); }
+  .msg.ok { background: var(--verde-claro); color: var(--verde-osc); }
+  dialog { border: none; border-radius: 12px; padding: 0; width: min(640px, 95vw);
+           box-shadow: 0 10px 40px rgba(0,0,0,.25); }
+  dialog::backdrop { background: rgba(0,0,0,.35); }
+  dialog .cab { padding: 16px 20px; border-bottom: 1px solid var(--borde); display: flex; align-items: center; }
+  dialog .cab h2 { margin: 0; flex: 1; }
+  dialog .cuerpo { padding: 16px 20px; max-height: 70vh; overflow-y: auto; }
+  dialog .pie { padding: 12px 20px; border-top: 1px solid var(--borde); display: flex; gap: 8px;
+                justify-content: flex-end; }
+  .grafico { width: 100%; height: 200px; }
+  .grafico text { font-size: 11px; fill: var(--suave); }
+  .vacio { color: var(--suave); padding: 20px; text-align: center; }
+</style>
+</head>
+<body>
+
+<!-- ============ Ingreso ============ -->
+<div id="login" class="tarjeta">
+  <h1>Guata'i</h1>
+  <p style="color:var(--suave);margin-top:4px">Panel central de administración</p>
+  <form id="form-login">
+    <label>Email<input type="email" id="l-email" required autocomplete="username"></label>
+    <label>Contraseña<input type="password" id="l-clave" required autocomplete="current-password"></label>
+    <button class="btn" type="submit" style="width:100%">Ingresar</button>
+  </form>
+  <div id="login-msg"></div>
+</div>
+
+<!-- ============ Panel ============ -->
+<div id="app" class="oculto">
+  <header>
+    <h1>Guata'i</h1><span class="lema">Panel central</span>
+    <div class="usuario"><span id="admin-email"></span>
+      <button class="btn sec" id="btn-salir" style="padding:5px 10px">Salir</button></div>
+  </header>
+  <nav>
+    <button data-tab="resumen" class="activo">Resumen</button>
+    <button data-tab="usuarios">Usuarios</button>
+    <button data-tab="comercios">Comercios</button>
+    <button data-tab="premios">Premios</button>
+    <button data-tab="canjes">Canjes</button>
+    <button data-tab="reglas">Reglas</button>
+  </nav>
+  <main>
+    <div id="msg-global"></div>
+
+    <!-- Resumen -->
+    <section id="tab-resumen">
+      <div class="kpis" id="kpis"></div>
+      <div class="tarjeta">
+        <h2>Pasos totales por día (últimos 14 días)</h2>
+        <svg class="grafico" id="grafico" viewBox="0 0 700 200" preserveAspectRatio="none"></svg>
+      </div>
+      <div class="tarjeta">
+        <h2>Top 10 de la semana</h2>
+        <div class="tabla-cont"><table id="tabla-top"></table></div>
+      </div>
+    </section>
+
+    <!-- Usuarios -->
+    <section id="tab-usuarios" class="oculto">
+      <div class="tarjeta">
+        <div class="barra-herr">
+          <input type="search" id="buscar-usuarios" placeholder="Buscar por nombre, email, ciudad o teléfono">
+          <button class="btn sec" id="btn-csv">Exportar CSV</button>
+        </div>
+        <div class="tabla-cont"><table id="tabla-usuarios"></table></div>
+      </div>
+    </section>
+
+    <!-- Comercios -->
+    <section id="tab-comercios" class="oculto">
+      <div class="tarjeta">
+        <div class="barra-herr">
+          <input type="search" id="buscar-comercios" placeholder="Buscar comercio">
+          <button class="btn" id="btn-nuevo-comercio">+ Nuevo comercio</button>
+        </div>
+        <div class="tabla-cont"><table id="tabla-comercios"></table></div>
+      </div>
+    </section>
+
+    <!-- Premios -->
+    <section id="tab-premios" class="oculto">
+      <div class="tarjeta">
+        <div class="barra-herr">
+          <input type="search" id="buscar-premios" placeholder="Buscar premio o comercio">
+          <button class="btn" id="btn-nuevo-premio">+ Nuevo premio</button>
+        </div>
+        <div class="tabla-cont"><table id="tabla-premios"></table></div>
+      </div>
+    </section>
+
+    <!-- Canjes -->
+    <section id="tab-canjes" class="oculto">
+      <div class="tarjeta">
+        <h2>Validar un canje</h2>
+        <p style="color:var(--suave);margin:0 0 12px;font-size:14px">Escribí el código que muestra la persona en su celular (8 letras y números).</p>
+        <form id="form-validar" class="barra-herr">
+          <input id="codigo-validar" placeholder="Ej.: 3FA9C21B" maxlength="12" style="flex:1;min-width:180px;text-transform:uppercase;font-size:18px;letter-spacing:2px" required>
+          <button class="btn" type="submit">Validar</button>
+        </form>
+        <div id="msg-validar"></div>
+      </div>
+      <div class="tarjeta">
+        <div class="barra-herr">
+          <h2 style="margin:0;flex:1">Canjes por comercio</h2>
+          <input type="month" id="mes-reporte" style="width:auto">
+          <button class="btn sec" id="btn-csv-reporte">Exportar CSV</button>
+        </div>
+        <div class="tabla-cont"><table id="tabla-reporte"></table></div>
+      </div>
+      <div class="tarjeta">
+        <div class="barra-herr">
+          <h2 style="margin:0;flex:1">Canjes recientes</h2>
+          <select id="filtro-canjes" style="width:auto">
+            <option value="">Todos</option><option value="pendiente">Pendientes</option>
+            <option value="usado">Usados</option><option value="vencido">Vencidos</option>
+          </select>
+        </div>
+        <div class="tabla-cont"><table id="tabla-canjes"></table></div>
+      </div>
+    </section>
+    <section id="tab-reglas" class="oculto">
+      <div class="tarjeta">
+        <h2>Reglas de puntos</h2>
+        <p style="color:var(--suave);margin-top:0">Cambiar estos valores no toca lo que la gente ya ganó: se aplican a los pasos, registros y canjes que lleguen desde ahora.</p>
+        <form id="form-ajustes" class="grid2">
+          <label>Bono de bienvenida (Guata'i)<input name="bono_bienvenida" type="number" min="0" required>
+            <small style="display:block;margin-top:4px;color:var(--suave)">Lo recibe cada persona una sola vez, al crear su perfil. 0 = sin bono.</small></label>
+          <label>Pasos para ganar 1 Guata'i<input name="pasos_por_guatai" type="number" min="1" required>
+            <small style="display:block;margin-top:4px;color:var(--suave)">Ej.: 25 → 8.000 pasos dan 320 Guata'i.</small></label>
+          <label>Tope de pasos por día<input name="tope_pasos_dia" type="number" min="1000" step="1000" required>
+            <small style="display:block;margin-top:4px;color:var(--suave)">Los pasos por encima de este número no suman Guata'i.</small></label>
+          <label>Días de validez de un canje<input name="dias_vencimiento_canje" type="number" min="1" required>
+            <small style="display:block;margin-top:4px;color:var(--suave)">Cuánto tiempo tiene la persona para usar su código en el comercio.</small></label>
+          <div><button class="btn" type="submit">Guardar reglas</button></div>
+        </form>
+        <div id="msg-ajustes"></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- ============ Diálogos ============ -->
+<dialog id="dlg-comercio">
+  <form method="dialog" id="form-comercio">
+    <div class="cab"><h2 id="dlg-comercio-titulo">Comercio</h2></div>
+    <div class="cuerpo grid2">
+      <label>Nombre *<input name="nombre" required></label>
+      <label>Rubro<input name="rubro" placeholder="Farmacia, gimnasio, cafetería..."></label>
+      <label>Ciudad<input name="ciudad" list="lista-ciudades"></label>
+      <label>Dirección<input name="direccion"></label>
+      <label>Teléfono<input name="telefono"></label>
+      <label>Persona de contacto<input name="contacto"></label>
+      <label>Mensualidad (Gs.)<input name="mensualidad" type="number" min="0" step="1000"></label>
+      <label>Activo<select name="activo"><option value="true">Sí</option><option value="false">No</option></select></label>
+      <label>Latitud<input name="latitud" type="number" step="any" placeholder="-25.5"></label>
+      <label>Longitud<input name="longitud" type="number" step="any" placeholder="-54.6"></label>
+      <label style="grid-column:1/-1">Emails con acceso al portal de comercios
+        <textarea name="emails" rows="2" placeholder="dueno@comercio.com, caja@comercio.com"></textarea>
+        <small style="display:block;margin-top:4px;color:var(--suave)">Uno o varios, separados por coma. Con ese email entran al portal, validan sus canjes y ven sus números.</small></label>
+    </div>
+    <div class="pie">
+      <button class="btn peligro" type="button" id="btn-borrar-comercio">Eliminar</button>
+      <span style="flex:1"></span>
+      <button class="btn sec" value="cancelar" formnovalidate>Cancelar</button>
+      <button class="btn" type="submit" value="guardar">Guardar</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dlg-premio">
+  <form method="dialog" id="form-premio">
+    <div class="cab"><h2 id="dlg-premio-titulo">Premio</h2></div>
+    <div class="cuerpo grid2">
+      <label>Comercio *<select name="comercio_id" id="sel-comercio" required></select></label>
+      <label>Título *<input name="titulo" required placeholder="Voucher de Gs. 70.000"></label>
+      <label style="grid-column:1/-1">Descripción<textarea name="descripcion" rows="2"></textarea></label>
+      <label>Precio en Guata'i *<input name="costo_guatai" type="number" min="1" step="1" required placeholder="600"></label>
+      <label>Categoría *<select name="categoria" required><option>Sabor</option><option>Bienestar</option><option>Tiempo libre</option><option>Experiencias</option></select></label>
+      <label style="grid-column:1/-1">Imagen (link a una foto)<input name="imagen_url" type="url" placeholder="https://..."></label>
+      <label>Valor de referencia<input name="valor" type="number" min="0" step="any"></label>
+      <label>Moneda<select name="moneda"><option>PYG</option><option>USD</option></select></label>
+      <label>Stock (vacío = sin límite)<input name="stock" type="number" min="0"></label>
+      <label>Activo<select name="activo"><option value="true">Sí</option><option value="false">No</option></select></label>
+      <label>Desde<input name="desde" type="date"></label>
+      <label>Hasta<input name="hasta" type="date"></label>
+    </div>
+    <div class="pie">
+      <button class="btn peligro" type="button" id="btn-borrar-premio">Eliminar</button>
+      <span style="flex:1"></span>
+      <button class="btn sec" value="cancelar" formnovalidate>Cancelar</button>
+      <button class="btn" type="submit" value="guardar">Guardar</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dlg-usuario">
+  <div class="cab"><h2 id="dlg-usuario-titulo">Usuario</h2>
+    <button class="btn sec" onclick="this.closest('dialog').close()">Cerrar</button></div>
+  <div class="cuerpo" id="dlg-usuario-cuerpo"></div>
+</dialog>
+
+<datalist id="lista-ciudades">
+  <option>Asunción</option><option>Ciudad del Este</option><option>Presidente Franco</option>
+  <option>Hernandarias</option><option>Minga Guazú</option><option>Encarnación</option>
+  <option>San Lorenzo</option><option>Luque</option><option>Capiatá</option><option>Lambaré</option>
+  <option>Fernando de la Mora</option><option>Limpio</option><option>Ñemby</option>
+  <option>Itauguá</option><option>Villarrica</option><option>Coronel Oviedo</option>
+</datalist>
+
+<script>
+// =====================================================================
+// CONFIGURACIÓN: los mismos datos que en la app (lib/config.dart).
+// Usá la "anon" / "publishable" key, NUNCA la "service_role" / "secret".
+// =====================================================================
+const SUPABASE_URL = 'https://apkirppgroytahjdtokx.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_-44faHH2TEJ5TiAeRNzobA_4lCpfzgp';
+
+const db = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+const $ = (s) => document.querySelector(s);
+const nf = new Intl.NumberFormat('es-PY');
+const n = (v) => (v == null || v === '' ? '' : nf.format(v));
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) =>
+  ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fecha = (v) => (v ? new Date(v).toLocaleDateString('es-PY') : '');
+const fechaHora = (v) => (v ? new Date(v).toLocaleString('es-PY', { dateStyle: 'short', timeStyle: 'short' }) : '');
+const hoyISO = (d = new Date()) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+let usuarios = [], comercios = [], premios = [];
+let ordenUsuarios = { campo: 'pasos_7_dias', asc: false };
+
+function mensaje(destino, texto, tipo = 'error') {
+  $(destino).innerHTML = texto ? `<div class="msg ${tipo}">${esc(texto)}</div>` : '';
+  if (texto && tipo === 'ok') setTimeout(() => ($(destino).innerHTML = ''), 3000);
+}
+
+// ---------------- Sesión ----------------
+$('#form-login').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  mensaje('#login-msg', '');
+  const { error } = await db.auth.signInWithPassword({
+    email: $('#l-email').value.trim(), password: $('#l-clave').value });
+  if (error) {
+    console.error('Error al ingresar', error);
+    const t = /invalid login/i.test(error.message) ? 'Email o contraseña incorrectos.'
+      : /email not confirmed/i.test(error.message) ? 'Falta confirmar el email.'
+      : 'No se pudo ingresar: ' + error.message;
+    return mensaje('#login-msg', t);
+  }
+  iniciar();
+});
+
+$('#btn-salir').addEventListener('click', async () => {
+  await db.auth.signOut();
+  location.reload();
+});
+
+async function iniciar() {
+  const { data: { session } } = await db.auth.getSession();
+  if (!session) return;
+  const { data: esAdmin, error } = await db.rpc('es_admin');
+  if (error || !esAdmin) {
+    if (error) console.error('Error es_admin', error);
+    mensaje('#login-msg', error ? 'No se pudo verificar el administrador: ' + error.message
+      : 'Este usuario no es administrador. Agregalo a la tabla "admins" en Supabase.');
+    await db.auth.signOut();
+    return;
+  }
+  $('#login').classList.add('oculto');
+  $('#app').classList.remove('oculto');
+  $('#admin-email').textContent = session.user.email;
+  await cargarTodo();
+}
+
+// ---------------- Pestañas ----------------
+document.querySelectorAll('nav button').forEach((b) => b.addEventListener('click', () => {
+  document.querySelectorAll('nav button').forEach((x) => x.classList.toggle('activo', x === b));
+  document.querySelectorAll('main section').forEach((s) =>
+    s.classList.toggle('oculto', s.id !== 'tab-' + b.dataset.tab));
+}));
+
+// ---------------- Carga de datos ----------------
+async function cargarTodo() {
+  mensaje('#msg-global', '');
+  try {
+    await Promise.all([cargarUsuarios(), cargarComercios()]);
+    await cargarPremios();
+    await Promise.all([cargarResumen(), cargarCanjes(), cargarAjustes(), cargarReporte()]);
+  } catch (e) {
+    mensaje('#msg-global', 'Error al cargar datos: ' + e.message);
+  }
+}
+
+async function cargarUsuarios() {
+  const { data, error } = await db.from('v_usuarios_resumen').select('*');
+  if (error) throw error;
+  usuarios = data;
+  dibujarUsuarios();
+}
+
+let accesos = [];
+async function cargarComercios() {
+  const a = await db.from('comercio_accesos').select('*').order('email');
+  accesos = a.error ? [] : a.data;  // si falta el script 05, sigue funcionando sin accesos
+  const { data, error } = await db.from('comercios').select('*').order('nombre');
+  if (error) throw error;
+  comercios = data;
+  dibujarComercios();
+}
+
+async function cargarPremios() {
+  const { data, error } = await db.from('premios').select('*, comercios(nombre)').order('creado', { ascending: false });
+  if (error) throw error;
+  premios = data;
+  dibujarPremios();
+}
+
+// ---------------- Resumen ----------------
+async function cargarResumen() {
+  const desde = new Date(); desde.setDate(desde.getDate() - 13);
+  const { data, error } = await db.from('pasos_diarios').select('fecha, pasos').gte('fecha', hoyISO(desde));
+  if (error) throw error;
+
+  const porDia = {};
+  for (let i = 0; i < 14; i++) {
+    const d = new Date(desde); d.setDate(desde.getDate() + i);
+    porDia[hoyISO(d)] = 0;
+  }
+  data.forEach((r) => { if (r.fecha in porDia) porDia[r.fecha] += r.pasos; });
+
+  const activosHoy = usuarios.filter((u) => u.pasos_hoy > 0).length;
+  const pasosHoy = usuarios.reduce((a, u) => a + u.pasos_hoy, 0);
+  const activos7 = usuarios.filter((u) => u.pasos_7_dias > 0);
+  const promedio = activos7.length
+    ? Math.round(activos7.reduce((a, u) => a + u.pasos_7_dias, 0) / activos7.length / 7) : 0;
+
+  $('#kpis').innerHTML = [
+    ['Usuarios registrados', n(usuarios.length)],
+    ['Activos hoy', n(activosHoy)],
+    ['Pasos hoy (todos)', n(pasosHoy)],
+    ['Promedio diario por usuario (7 días)', n(promedio)],
+    ['Comercios activos', n(comercios.filter((c) => c.activo).length)],
+    ['Premios activos', n(premios.filter((p) => p.activo).length)],
+  ].map(([e, v]) => `<div class="kpi"><div class="valor">${v}</div><div class="etiqueta">${e}</div></div>`).join('');
+
+  dibujarGrafico(porDia);
+
+  const top = [...usuarios].sort((a, b) => b.pasos_7_dias - a.pasos_7_dias).slice(0, 10);
+  $('#tabla-top').innerHTML = top.length
+    ? `<tr><th>#</th><th>Nombre</th><th>Ciudad</th><th class="num">Pasos 7 días</th><th class="num">Hoy</th></tr>` +
+      top.map((u, i) => `<tr><td>${i + 1}</td><td>${esc(u.nombre)} ${esc(u.apellido)}</td>
+        <td>${esc(u.ciudad)}</td><td class="num">${n(u.pasos_7_dias)}</td><td class="num">${n(u.pasos_hoy)}</td></tr>`).join('')
+    : '<tr><td class="vacio">Todavía no hay usuarios.</td></tr>';
+}
+
+function dibujarGrafico(porDia) {
+  const dias = Object.keys(porDia), vals = Object.values(porDia);
+  const max = Math.max(1, ...vals), W = 700, H = 200, base = 175, alto = 150;
+  const ancho = W / dias.length;
+  $('#grafico').innerHTML = dias.map((d, i) => {
+    const h = (vals[i] / max) * alto, x = i * ancho + 6, w = ancho - 12;
+    const [, m, dd] = d.split('-');
+    return `<rect x="${x}" y="${base - h}" width="${w}" height="${h}" rx="3" fill="${i === dias.length - 1 ? '#2e7d32' : '#81c784'}">
+        <title>${dd}/${m}: ${n(vals[i])} pasos</title></rect>
+      <text x="${x + w / 2}" y="${base - h - 4}" text-anchor="middle">${vals[i] ? n(Math.round(vals[i] / 1000)) + 'k' : ''}</text>
+      <text x="${x + w / 2}" y="195" text-anchor="middle">${dd}/${m}</text>`;
+  }).join('');
+}
+
+// ---------------- Usuarios ----------------
+const colsUsuarios = [
+  ['nombre', 'Nombre'], ['email', 'Email'], ['telefono', 'Teléfono'], ['ciudad', 'Ciudad'],
+  ['edad', 'Edad', 1], ['sexo', 'Sexo'], ['altura_cm', 'Altura cm', 1], ['peso_kg', 'Peso kg', 1],
+  ['pasos_hoy', 'Hoy', 1], ['pasos_7_dias', '7 días', 1], ['pasos_30_dias', '30 días', 1],
+  ['ultima_sincronizacion', 'Última sinc.'], ['creado', 'Registro'],
+];
+
+function filtrarUsuarios() {
+  const q = $('#buscar-usuarios').value.toLowerCase().trim();
+  let l = usuarios.filter((u) => !q ||
+    [u.nombre, u.apellido, u.email, u.ciudad, u.telefono].join(' ').toLowerCase().includes(q));
+  const { campo, asc } = ordenUsuarios;
+  l.sort((a, b) => {
+    const x = a[campo] ?? '', y = b[campo] ?? '';
+    return (x > y ? 1 : x < y ? -1 : 0) * (asc ? 1 : -1);
+  });
+  return l;
+}
+
+function dibujarUsuarios() {
+  const l = filtrarUsuarios();
+  const flecha = (c) => (ordenUsuarios.campo === c ? (ordenUsuarios.asc ? ' ▲' : ' ▼') : '');
+  $('#tabla-usuarios').innerHTML =
+    `<tr>${colsUsuarios.map(([c, t, num]) => `<th data-c="${c}" class="${num ? 'num' : ''}">${t}${flecha(c)}</th>`).join('')}</tr>` +
+    (l.length ? l.map((u) => `<tr class="clic" data-id="${u.user_id}">
+      <td>${esc(u.nombre)} ${esc(u.apellido)}</td><td>${esc(u.email)}</td><td>${esc(u.telefono)}</td>
+      <td>${esc(u.ciudad)}</td><td class="num">${n(u.edad)}</td><td>${esc(u.sexo)}</td>
+      <td class="num">${n(u.altura_cm)}</td><td class="num">${n(u.peso_kg)}</td>
+      <td class="num">${n(u.pasos_hoy)}</td><td class="num"><b>${n(u.pasos_7_dias)}</b></td>
+      <td class="num">${n(u.pasos_30_dias)}</td><td>${fechaHora(u.ultima_sincronizacion)}</td>
+      <td>${fecha(u.creado)}</td></tr>`).join('')
+      : `<tr><td colspan="${colsUsuarios.length}" class="vacio">Sin resultados.</td></tr>`);
+  document.querySelectorAll('#tabla-usuarios th').forEach((th) => th.onclick = () => {
+    const c = th.dataset.c;
+    ordenUsuarios = { campo: c, asc: ordenUsuarios.campo === c ? !ordenUsuarios.asc : false };
+    dibujarUsuarios();
+  });
+  document.querySelectorAll('#tabla-usuarios tr.clic').forEach((tr) => tr.onclick = () => verUsuario(tr.dataset.id));
+}
+$('#buscar-usuarios').addEventListener('input', dibujarUsuarios);
+
+async function verUsuario(id) {
+  const u = usuarios.find((x) => x.user_id === id);
+  const desde = new Date(); desde.setDate(desde.getDate() - 29);
+  const { data, error } = await db.from('pasos_diarios').select('*')
+    .eq('user_id', id).gte('fecha', hoyISO(desde)).order('fecha', { ascending: false });
+  if (error) return mensaje('#msg-global', error.message);
+  const hoy = data.find((r) => r.fecha === hoyISO());
+  $('#dlg-usuario-titulo').textContent = `${u.nombre} ${u.apellido}`;
+  $('#dlg-usuario-cuerpo').innerHTML = `
+    <p>${esc(u.email)} · ${esc(u.telefono || 'sin teléfono')} · ${esc(u.ciudad)}<br>
+    ${u.edad ? n(u.edad) + ' años · ' : ''}${u.altura_cm ? n(u.altura_cm) + ' cm · ' : ''}${u.peso_kg ? n(u.peso_kg) + ' kg' : ''}</p>
+    <h2>Fuentes de hoy</h2>
+    ${hoy && hoy.fuentes.length ? `<table>${hoy.fuentes.map((f) => `<tr><td>${esc(f.nombre)}</td>
+      <td>${f.manual ? '<span class="chip no">manual, no cuenta</span>' : '<span class="chip si">sensor/reloj</span>'}</td>
+      <td class="num">${n(f.pasos)}</td></tr>`).join('')}</table>` : '<p class="vacio">Sin datos hoy.</p>'}
+    <h2 style="margin-top:16px">Últimos 30 días</h2>
+    ${data.length ? `<table><tr><th>Fecha</th><th class="num">Pasos</th><th>Plataforma</th><th>Actualizado</th></tr>
+      ${data.map((r) => `<tr><td>${fecha(r.fecha + 'T12:00')}</td><td class="num">${n(r.pasos)}</td>
+        <td>${esc(r.plataforma)}</td><td>${fechaHora(r.actualizado)}</td></tr>`).join('')}</table>`
+      : '<p class="vacio">Todavía no sincronizó pasos.</p>'}`;
+  $('#dlg-usuario').showModal();
+}
+
+$('#btn-csv').addEventListener('click', () => {
+  const l = filtrarUsuarios();
+  const cab = ['nombre', 'apellido', 'email', 'telefono', 'ciudad', 'fecha_nacimiento', 'edad', 'sexo',
+               'altura_cm', 'peso_kg', 'pasos_hoy', 'pasos_7_dias', 'pasos_30_dias', 'ultima_sincronizacion', 'creado'];
+  const csv = [cab.join(';'), ...l.map((u) => cab.map((c) => `"${String(u[c] ?? '').replace(/"/g, '""')}"`).join(';'))].join('\r\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' }));
+  a.download = `guatai_usuarios_${hoyISO()}.csv`;
+  a.click();
+});
+
+// ---------------- Comercios ----------------
+function dibujarComercios() {
+  const q = $('#buscar-comercios').value.toLowerCase().trim();
+  const l = comercios.filter((c) => !q || [c.nombre, c.rubro, c.ciudad].join(' ').toLowerCase().includes(q));
+  $('#tabla-comercios').innerHTML =
+    `<tr><th>Nombre</th><th>Rubro</th><th>Ciudad</th><th>Teléfono</th><th>Contacto</th>
+      <th class="num">Mensualidad Gs.</th><th class="num">Premios</th><th>Portal</th><th>Estado</th></tr>` +
+    (l.length ? l.map((c) => `<tr class="clic" data-id="${c.id}"><td><b>${esc(c.nombre)}</b></td>
+      <td>${esc(c.rubro)}</td><td>${esc(c.ciudad)}</td><td>${esc(c.telefono)}</td><td>${esc(c.contacto)}</td>
+      <td class="num">${n(c.mensualidad)}</td><td class="num">${premios.filter((p) => p.comercio_id === c.id).length}</td>
+      <td>${accesos.filter((a) => a.comercio_id === c.id).map((a) => esc(a.email)).join('<br>') || '<span style="color:var(--suave)">—</span>'}</td>
+      <td>${c.activo ? '<span class="chip si">Activo</span>' : '<span class="chip no">Inactivo</span>'}</td></tr>`).join('')
+      : '<tr><td colspan="9" class="vacio">Todavía no hay comercios. Cargá el primero con "+ Nuevo comercio".</td></tr>');
+  document.querySelectorAll('#tabla-comercios tr.clic').forEach((tr) =>
+    tr.onclick = () => editarComercio(comercios.find((c) => c.id == tr.dataset.id)));
+}
+$('#buscar-comercios').addEventListener('input', dibujarComercios);
+
+let comercioActual = null;
+function editarComercio(c) {
+  comercioActual = c || null;
+  const f = $('#form-comercio');
+  f.reset();
+  $('#dlg-comercio-titulo').textContent = c ? 'Editar comercio' : 'Nuevo comercio';
+  $('#btn-borrar-comercio').classList.toggle('oculto', !c);
+  if (c) for (const el of f.elements) if (el.name && el.name in c) el.value = c[el.name] ?? '';
+  f.elements.emails.value = c ? accesos.filter((a) => a.comercio_id === c.id).map((a) => a.email).join(', ') : '';
+  $('#dlg-comercio').showModal();
+}
+$('#btn-nuevo-comercio').addEventListener('click', () => editarComercio(null));
+
+$('#form-comercio').addEventListener('submit', async (e) => {
+  if (e.submitter?.value !== 'guardar') return;
+  e.preventDefault();
+  const fd = Object.fromEntries(new FormData(e.target));
+  const fila = {
+    nombre: fd.nombre.trim(), rubro: fd.rubro || null, ciudad: fd.ciudad || null,
+    direccion: fd.direccion || null, telefono: fd.telefono || null, contacto: fd.contacto || null,
+    mensualidad: fd.mensualidad === '' ? null : Number(fd.mensualidad),
+    latitud: fd.latitud === '' ? null : Number(fd.latitud),
+    longitud: fd.longitud === '' ? null : Number(fd.longitud),
+    activo: fd.activo === 'true',
+  };
+  const q = comercioActual
+    ? db.from('comercios').update(fila).eq('id', comercioActual.id).select('id').single()
+    : db.from('comercios').insert(fila).select('id').single();
+  const { data: guardado, error } = await q;
+  if (error) return alert('No se pudo guardar: ' + error.message);
+
+  // Emails con acceso al portal: se borran los que se quitaron y se agregan los nuevos.
+  const id = guardado.id;
+  const nuevos = [...new Set(String(fd.emails || '').split(/[\s,;]+/).map((x) => x.trim().toLowerCase()).filter(Boolean))];
+  const malos = nuevos.filter((x) => !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x));
+  if (malos.length) return alert('Revisá estos emails: ' + malos.join(', '));
+  const actuales = accesos.filter((a) => a.comercio_id === id);
+  const quitar = actuales.filter((a) => !nuevos.includes(a.email.toLowerCase())).map((a) => a.id);
+  const agregar = nuevos.filter((x) => !actuales.some((a) => a.email.toLowerCase() === x));
+  if (quitar.length) {
+    const r = await db.from('comercio_accesos').delete().in('id', quitar);
+    if (r.error) return alert('No se pudieron quitar emails: ' + r.error.message);
+  }
+  if (agregar.length) {
+    const r = await db.from('comercio_accesos').insert(agregar.map((email) => ({ comercio_id: id, email })));
+    if (r.error) return alert(/duplicate|unique/i.test(r.error.message)
+      ? 'Uno de esos emails ya está habilitado en otro comercio.' : 'No se pudieron guardar los emails: ' + r.error.message);
+  }
+  $('#dlg-comercio').close();
+  mensaje('#msg-global', 'Comercio guardado.', 'ok');
+  await cargarComercios(); await cargarResumen();
+});
+
+$('#btn-borrar-comercio').addEventListener('click', async () => {
+  if (!comercioActual || !confirm(`¿Eliminar "${comercioActual.nombre}" y todos sus premios?`)) return;
+  const { error } = await db.from('comercios').delete().eq('id', comercioActual.id);
+  if (error) return alert('No se pudo eliminar: ' + error.message);
+  $('#dlg-comercio').close();
+  await cargarComercios(); await cargarPremios(); await cargarResumen();
+});
+
+// ---------------- Premios ----------------
+function dibujarPremios() {
+  const q = $('#buscar-premios').value.toLowerCase().trim();
+  const l = premios.filter((p) => !q || [p.titulo, p.comercios?.nombre].join(' ').toLowerCase().includes(q));
+  $('#tabla-premios').innerHTML =
+    `<tr><th></th><th>Premio</th><th>Comercio</th><th>Categoría</th><th class="num">Precio</th>
+      <th class="num">Stock</th><th>Vigencia</th><th>Estado</th></tr>` +
+    (l.length ? l.map((p) => `<tr class="clic" data-id="${p.id}">
+      <td>${p.imagen_url ? `<img src="${esc(p.imagen_url)}" alt="" style="width:44px;height:44px;object-fit:cover;border-radius:8px">` : ''}</td>
+      <td><b>${esc(p.titulo)}</b></td>
+      <td>${esc(p.comercios?.nombre)}</td><td>${esc(p.categoria)}</td>
+      <td class="num"><b>${n(p.costo_guatai)}</b> Guata'i</td>
+      <td class="num">${p.stock == null ? 'Sin límite' : n(p.stock)}</td>
+      <td>${p.desde || p.hasta ? `${fecha(p.desde && p.desde + 'T12:00') || '...'} a ${fecha(p.hasta && p.hasta + 'T12:00') || '...'}` : 'Siempre'}</td>
+      <td>${p.activo ? '<span class="chip si">Activo</span>' : '<span class="chip no">Inactivo</span>'}</td></tr>`).join('')
+      : '<tr><td colspan="8" class="vacio">Todavía no hay premios.</td></tr>');
+  document.querySelectorAll('#tabla-premios tr.clic').forEach((tr) =>
+    tr.onclick = () => editarPremio(premios.find((p) => p.id == tr.dataset.id)));
+}
+$('#buscar-premios').addEventListener('input', dibujarPremios);
+
+let premioActual = null;
+function editarPremio(p) {
+  if (!comercios.length) return alert('Primero cargá al menos un comercio.');
+  premioActual = p || null;
+  const f = $('#form-premio');
+  f.reset();
+  $('#sel-comercio').innerHTML = comercios.map((c) => `<option value="${c.id}">${esc(c.nombre)}</option>`).join('');
+  $('#dlg-premio-titulo').textContent = p ? 'Editar premio' : 'Nuevo premio';
+  $('#btn-borrar-premio').classList.toggle('oculto', !p);
+  if (p) for (const el of f.elements) if (el.name && el.name in p) el.value = p[el.name] ?? '';
+  $('#dlg-premio').showModal();
+}
+$('#btn-nuevo-premio').addEventListener('click', () => editarPremio(null));
+
+$('#form-premio').addEventListener('submit', async (e) => {
+  if (e.submitter?.value !== 'guardar') return;
+  e.preventDefault();
+  const fd = Object.fromEntries(new FormData(e.target));
+  const fila = {
+    comercio_id: Number(fd.comercio_id), titulo: fd.titulo.trim(), descripcion: fd.descripcion || null,
+    costo_guatai: Number(fd.costo_guatai), categoria: fd.categoria, imagen_url: fd.imagen_url || null,
+    valor: fd.valor === '' ? null : Number(fd.valor), moneda: fd.moneda,
+    stock: fd.stock === '' ? null : Number(fd.stock),
+    desde: fd.desde || null, hasta: fd.hasta || null, activo: fd.activo === 'true',
+  };
+  const q = premioActual
+    ? db.from('premios').update(fila).eq('id', premioActual.id)
+    : db.from('premios').insert(fila);
+  const { error } = await q;
+  if (error) return alert('No se pudo guardar: ' + error.message);
+  $('#dlg-premio').close();
+  mensaje('#msg-global', 'Premio guardado.', 'ok');
+  await cargarPremios(); dibujarComercios(); await cargarResumen();
+});
+
+$('#btn-borrar-premio').addEventListener('click', async () => {
+  if (!premioActual || !confirm(`¿Eliminar el premio "${premioActual.titulo}"?`)) return;
+  const { error } = await db.from('premios').delete().eq('id', premioActual.id);
+  if (error) return alert('No se pudo eliminar: ' + error.message);
+  $('#dlg-premio').close();
+  await cargarPremios(); dibujarComercios(); await cargarResumen();
+});
+
+// ---------------- Canjes por comercio ----------------
+let reporte = [];
+function rangoMes() {
+  const [a, m] = $('#mes-reporte').value.split('-').map(Number);
+  return [hoyISO(new Date(a, m - 1, 1)), hoyISO(new Date(a, m, 0))];
+}
+async function cargarReporte() {
+  if (!$('#mes-reporte').value) $('#mes-reporte').value = hoyISO().slice(0, 7);
+  const [desde, hasta] = rangoMes();
+  const { data, error } = await db.rpc('reporte_comercios', { p_desde: desde, p_hasta: hasta });
+  if (error) {
+    $('#tabla-reporte').innerHTML = `<tr><td class="vacio">Falta ejecutar el script 05_portal_comercios.sql en Supabase (${esc(error.message)}).</td></tr>`;
+    return;
+  }
+  reporte = data;
+  const t = (k) => data.reduce((s, r) => s + Number(r[k] || 0), 0);
+  $('#tabla-reporte').innerHTML =
+    `<tr><th>Comercio</th><th class="num">Canjes</th><th class="num">Entregados</th><th class="num">Para entregar</th>
+      <th class="num">Vencidos</th><th class="num">Guata'i canjeados</th><th class="num">Guata'i entregados</th></tr>` +
+    data.map((r) => `<tr><td><b>${esc(r.comercio)}</b></td><td class="num">${n(r.canjes)}</td>
+      <td class="num">${n(r.entregados)}</td><td class="num">${n(r.pendientes)}</td><td class="num">${n(r.vencidos)}</td>
+      <td class="num">${n(r.guatai_canjeados)}</td><td class="num"><b>${n(r.guatai_entregados)}</b></td></tr>`).join('') +
+    `<tr style="background:var(--verde-claro)"><td><b>Total</b></td><td class="num"><b>${n(t('canjes'))}</b></td>
+      <td class="num"><b>${n(t('entregados'))}</b></td><td class="num"><b>${n(t('pendientes'))}</b></td><td class="num"><b>${n(t('vencidos'))}</b></td>
+      <td class="num"><b>${n(t('guatai_canjeados'))}</b></td><td class="num"><b>${n(t('guatai_entregados'))}</b></td></tr>`;
+}
+$('#mes-reporte').addEventListener('change', cargarReporte);
+$('#btn-csv-reporte').addEventListener('click', () => {
+  const cab = ['Comercio', 'Canjes', 'Entregados', 'Para entregar', 'Vencidos', "Guata'i canjeados", "Guata'i entregados"];
+  const filas = reporte.map((r) => [r.comercio, r.canjes, r.entregados, r.pendientes, r.vencidos, r.guatai_canjeados, r.guatai_entregados]);
+  const csv = [cab, ...filas].map((f) => f.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(';')).join('\r\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' }));
+  a.download = `canjes-por-comercio-${$('#mes-reporte').value}.csv`;
+  a.click();
+});
+
+// ---------------- Canjes ----------------
+let canjes = [];
+const estadoCanje = (c) => (c.estado === 'pendiente' && new Date(c.vence) < new Date()) ? 'vencido' : c.estado;
+
+async function cargarCanjes() {
+  const { data, error } = await db.from('canjes')
+    .select('*, premios(titulo), comercios(nombre)')
+    .order('creado', { ascending: false }).limit(300);
+  if (error) throw error;
+  canjes = data;
+  dibujarCanjes();
+}
+
+function dibujarCanjes() {
+  const f = $('#filtro-canjes').value;
+  const porUsuario = Object.fromEntries(usuarios.map((u) => [u.user_id, `${u.nombre} ${u.apellido}`]));
+  const l = canjes.filter((c) => !f || estadoCanje(c) === f);
+  const chip = { pendiente: 'si', usado: 'no', vencido: 'no', cancelado: 'no' };
+  $('#tabla-canjes').innerHTML =
+    `<tr><th>Código</th><th>Premio</th><th>Comercio</th><th>Usuario</th><th class="num">Guata'i</th>
+      <th>Fecha</th><th>Vence</th><th>Estado</th></tr>` +
+    (l.length ? l.map((c) => `<tr><td><b style="letter-spacing:1px">${esc(c.codigo)}</b></td>
+      <td>${esc(c.premios?.titulo)}</td><td>${esc(c.comercios?.nombre)}</td>
+      <td>${esc(porUsuario[c.user_id] || '')}</td><td class="num">${n(c.costo)}</td>
+      <td>${fechaHora(c.creado)}</td><td>${fecha(c.vence)}</td>
+      <td><span class="chip ${chip[estadoCanje(c)]}">${esc(estadoCanje(c))}</span>
+        ${c.usado_en ? `<br><small>${fechaHora(c.usado_en)}${c.validado_por ? ' · ' + esc(c.validado_por) : ''}</small>` : ''}</td></tr>`).join('')
+      : '<tr><td colspan="8" class="vacio">Todavía no hay canjes.</td></tr>');
+}
+$('#filtro-canjes').addEventListener('change', dibujarCanjes);
+
+$('#form-validar').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const codigo = $('#codigo-validar').value.trim().toUpperCase();
+  const { data, error } = await db.rpc('validar_canje', { p_codigo: codigo });
+  if (error) return mensaje('#msg-validar', error.message);
+  const c = canjes.find((x) => x.codigo === data.codigo);
+  mensaje('#msg-validar',
+    `✔ Canje ${data.codigo} validado${c ? `: ${c.premios?.titulo} en ${c.comercios?.nombre}` : ''}. Ya se puede entregar el premio.`, 'ok');
+  $('#codigo-validar').value = '';
+  await Promise.all([cargarCanjes(), cargarReporte()]);
+});
+
+// ---------------- Reglas de puntos ----------------
+async function cargarAjustes() {
+  const { data, error } = await db.from('ajustes').select('*').eq('id', 1).maybeSingle();
+  if (error) throw error;
+  if (!data) return;
+  for (const el of $('#form-ajustes').elements) if (el.name && el.name in data) el.value = data[el.name];
+}
+
+$('#form-ajustes').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const fd = Object.fromEntries(new FormData(e.target));
+  const fila = {};
+  for (const k of Object.keys(fd)) fila[k] = Number(fd[k]);
+  const { error } = await db.from('ajustes').update(fila).eq('id', 1);
+  if (error) return mensaje('#msg-ajustes', 'No se pudo guardar: ' + error.message);
+  mensaje('#msg-ajustes', 'Reglas guardadas. Se aplican a los pasos que lleguen desde ahora.', 'ok');
+});
+
+// Si ya había sesión abierta, entra directo.
+if (SUPABASE_URL.includes('TU-PROYECTO')) {
+  mensaje('#login-msg', 'Falta configurar SUPABASE_URL y SUPABASE_ANON_KEY dentro de este archivo.');
+} else {
+  iniciar();
+}
+</script>
+</body>
+</html>
